@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { FrameAnalysis, TonicEstimationResult } from '../dsp/types';
 
 interface PitchContourGraphProps {
@@ -17,9 +17,27 @@ export const PitchContourGraph: React.FC<PitchContourGraphProps> = ({ frames, to
     x: number;
     y: number;
   } | null>(null);
+  // Track canvas width so the drawing effect re-runs on resize
+  const [containerWidth, setContainerWidth] = useState<number>(0);
 
-  // Filter voiced frames
-  const voicedFrames = frames.filter((f) => !f.isSilent && f.pitch && f.pitch.isReliable);
+  // Filter voiced frames — stable memo so it can be a useEffect dep
+  const voicedFrames = useMemo(
+    () => frames.filter((f) => !f.isSilent && f.pitch && f.pitch.isReliable),
+    [frames]
+  );
+
+  // ResizeObserver: update containerWidth when the panel resizes
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,7 +67,6 @@ export const PitchContourGraph: React.FC<PitchContourGraphProps> = ({ frames, to
       return;
     }
 
-    const minTime = 0;
     const maxTime = Math.max(1.0, frames[frames.length - 1].timeEnd);
 
     // Find min and max pitch in Hz with margin
@@ -162,7 +179,7 @@ export const PitchContourGraph: React.FC<PitchContourGraphProps> = ({ frames, to
       ctx.arc(x, y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [frames, tonic]);
+  }, [frames, tonic, voicedFrames, containerWidth]);
 
   // Handle Canvas Mouse Hover for Inspection
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -251,7 +268,7 @@ export const PitchContourGraph: React.FC<PitchContourGraphProps> = ({ frames, to
           <div
             style={{
               position: 'absolute',
-              left: `${Math.min(hoveredPoint.x + 12, canvasRef.current ? canvasRef.current.clientWidth - 160 : 200)}px`,
+              left: `${Math.min(hoveredPoint.x + 12, (containerWidth || 400) - 160)}px`,
               top: `${Math.max(hoveredPoint.y - 65, 10)}px`,
               background: 'rgba(15, 23, 42, 0.92)',
               border: '1px solid rgba(56, 189, 248, 0.4)',

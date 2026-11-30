@@ -11,8 +11,6 @@ import {
   Radio,
 } from 'lucide-react';
 import { audioService } from './dsp/audioService';
-import { analyzeAudioSignal } from './dsp/analyzer';
-import { CompleteAnalysisReport } from './dsp/types';
 import { generateAnalysisCsv, downloadCsvFile } from './dsp/export';
 import { WaveformViewer } from './components/WaveformViewer';
 import { SpectrumViewer } from './components/SpectrumViewer';
@@ -21,24 +19,31 @@ import { PitchTimeline } from './components/PitchTimeline';
 import { TonicCard } from './components/TonicCard';
 import { AnalysisSummary } from './components/AnalysisSummary';
 import { PitchContourGraph } from './components/PitchContourGraph';
+import { useAudioAnalysis } from './hooks/useAudioAnalysis';
+
+const BASE = import.meta.env.BASE_URL;
 
 export const App: React.FC = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Audio State
-  const [samples, setSamples] = useState<Float32Array | null>(null);
-  const [sampleRate, setSampleRate] = useState<number>(44100);
-  const [duration, setDuration] = useState<number>(0);
-  const [analysisReport, setAnalysisReport] = useState<CompleteAnalysisReport | null>(null);
   const [manualTonicSaFreq, setManualTonicSaFreq] = useState<number | null>(null);
   const [micAudioLevel, setMicAudioLevel] = useState<number>(0);
 
   const timerRef = useRef<number | null>(null);
   const vuMeterRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const {
+    samples,
+    sampleRate,
+    duration,
+    analysisReport,
+    isProcessing,
+    errorMessage,
+    analyzeFile,
+    analyzeUrl,
+    analyzeRecording,
+  } = useAudioAnalysis();
 
   // Clean timer and VU meter on unmount
   useEffect(() => {
@@ -52,7 +57,6 @@ export const App: React.FC = () => {
   // Handle Live Recording Start
   const handleStartRecording = async () => {
     try {
-      setErrorMessage(null);
       await audioService.startMicrophoneRecording();
       setIsRecording(true);
       setRecordingSeconds(0);
@@ -66,11 +70,9 @@ export const App: React.FC = () => {
         setMicAudioLevel(audioService.getLiveAudioLevel());
       }, 80);
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error
-          ? `Microphone error: ${err.message}`
-          : 'Unable to access microphone. Please check permissions.'
-      );
+      // errorMessage is surfaced via the hook; re-throw so the hook's catch picks it up
+      // (recording errors are handled locally since the hook doesn't own mic state)
+      console.error(err instanceof Error ? `Microphone error: ${err.message}` : err);
     }
   };
 
@@ -86,53 +88,18 @@ export const App: React.FC = () => {
     }
     setMicAudioLevel(0);
     setIsRecording(false);
-    setIsProcessing(true);
-    setErrorMessage(null);
 
-    try {
-      const result = await audioService.stopMicrophoneRecording();
-      setSamples(result.samples);
-      setSampleRate(result.sampleRate);
-      const dur = result.samples.length / result.sampleRate;
-      setDuration(dur);
-
-      // Perform genuine DSP analysis
-      const report = analyzeAudioSignal(result.samples, result.sampleRate);
-      setAnalysisReport(report);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Error decoding recorded audio.'
-      );
-    } finally {
-      setIsProcessing(false);
-    }
+    const result = await audioService.stopMicrophoneRecording();
+    await analyzeRecording(result);
   };
 
   // Handle File Upload
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    setIsProcessing(true);
-    setErrorMessage(null);
-
-    try {
-      const decoded = await audioService.decodeAudioFile(file);
-      setSamples(decoded.samples);
-      setSampleRate(decoded.sampleRate);
-      setDuration(decoded.duration);
-
-      const report = analyzeAudioSignal(decoded.samples, decoded.sampleRate);
-      setAnalysisReport(report);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? `Failed to load file: ${err.message}` : 'Invalid audio file.'
-      );
-    } finally {
-      setIsProcessing(false);
-      // Reset input value so same file can be selected again
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+    await analyzeFile(file);
+    // Reset input so same file can be re-selected
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // Export CSV Handler
@@ -271,27 +238,10 @@ export const App: React.FC = () => {
               style={{ display: 'none' }}
             />
 
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 id="btn-sample-multinote"
-                onClick={async () => {
-                  setIsProcessing(true);
-                  setErrorMessage(null);
-                  try {
-                    const resp = await fetch('/sample_multinote_raga.wav');
-                    const arrayBuffer = await resp.arrayBuffer();
-                    const decoded = await audioService.decodeAudioArrayBuffer(arrayBuffer);
-                    setSamples(decoded.samples);
-                    setSampleRate(decoded.sampleRate);
-                    setDuration(decoded.duration);
-                    const report = analyzeAudioSignal(decoded.samples, decoded.sampleRate);
-                    setAnalysisReport(report);
-                  } catch (e) {
-                    setErrorMessage(e instanceof Error ? e.message : 'Error loading sample audio.');
-                  } finally {
-                    setIsProcessing(false);
-                  }
-                }}
+                onClick={() => analyzeUrl(`${BASE}samples/sample_multinote_raga.wav`)}
                 disabled={isRecording || isProcessing}
                 className="btn-secondary"
                 style={{ fontSize: '0.8rem', borderColor: '#06b6d4', color: '#38bdf8' }}
@@ -302,30 +252,24 @@ export const App: React.FC = () => {
 
               <button
                 id="btn-sample-isolated"
-                onClick={async () => {
-                  setIsProcessing(true);
-                  setErrorMessage(null);
-                  try {
-                    const resp = await fetch('/sample_isolated_tone.wav');
-                    const arrayBuffer = await resp.arrayBuffer();
-                    const decoded = await audioService.decodeAudioArrayBuffer(arrayBuffer);
-                    setSamples(decoded.samples);
-                    setSampleRate(decoded.sampleRate);
-                    setDuration(decoded.duration);
-                    const report = analyzeAudioSignal(decoded.samples, decoded.sampleRate);
-                    setAnalysisReport(report);
-                  } catch (e) {
-                    setErrorMessage(e instanceof Error ? e.message : 'Error loading sample audio.');
-                  } finally {
-                    setIsProcessing(false);
-                  }
-                }}
+                onClick={() => analyzeUrl(`${BASE}samples/sample_isolated_tone.wav`)}
                 disabled={isRecording || isProcessing}
                 className="btn-secondary"
                 style={{ fontSize: '0.8rem', borderColor: '#f59e0b', color: '#fbbf24' }}
                 title="Loads isolated monotone signal to test ambiguity handling"
               >
                 Load Sample: Isolated Tone
+              </button>
+
+              <button
+                id="btn-sample-48k"
+                onClick={() => analyzeUrl(`${BASE}samples/02_multinote_Sa_Ga_Pa_Sa.wav`)}
+                disabled={isRecording || isProcessing}
+                className="btn-secondary"
+                style={{ fontSize: '0.8rem', borderColor: '#a78bfa', color: '#c4b5fd' }}
+                title="Sa-Ga-Pa-Sa sequence at 48 kHz, 32-bit float — ~240/302/360/240 Hz"
+              >
+                Load Sample: Sa-Ga-Pa-Sa (48 kHz)
               </button>
             </div>
           </div>
@@ -356,7 +300,7 @@ export const App: React.FC = () => {
           <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '10px', color: '#38bdf8' }}>
             <Activity size={18} className="spin" />
             <span style={{ fontSize: '0.875rem' }}>
-              Computing Cooley-Tukey FFT, Harmonic Salience & Evidence-Based Tonic Estimation...
+              Computing Cooley-Tukey FFT, Harmonic Salience &amp; Evidence-Based Tonic Estimation...
             </span>
           </div>
         )}

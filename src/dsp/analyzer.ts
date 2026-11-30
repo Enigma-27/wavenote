@@ -10,7 +10,7 @@
  * 6. Swara mapping & 5-frame median smoothing.
  */
 
-import { CompleteAnalysisReport, FrameAnalysis, SpectralPeak } from './types';
+import { CompleteAnalysisReport, FrameAnalysis } from './types';
 import { preprocessSignal, sliceIntoFrames } from './preprocessing';
 import { computeFFT, nextPowerOfTwo } from './fft';
 import { findSpectralPeaks } from './peaks';

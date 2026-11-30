@@ -59,7 +59,7 @@ export function findSpectralPeaks(
     maxPeaks = 10,
   } = options;
 
-  const { magnitude, logMagnitudeDb, sampleRate, fftSize, binResolution } = fftResult;
+  const { magnitude, logMagnitudeDb, binResolution } = fftResult;
   const numBins = magnitude.length;
 
   const minBin = Math.max(1, Math.floor(minFrequencyHz / binResolution));

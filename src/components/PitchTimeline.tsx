@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { FrameAnalysis, TonicEstimationResult } from '../dsp/types';
 import { consolidateNoteSegments } from '../dsp/segmentation';
-import { ListFilter, Layers, Music } from 'lucide-react';
+import { Layers, Music } from 'lucide-react';
 
 interface PitchTimelineProps {
   frames: FrameAnalysis[];
