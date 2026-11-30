@@ -162,7 +162,7 @@ export const SpectrumViewer: React.FC<SpectrumViewerProps> = ({ fftResult, peaks
       ctx.textAlign = 'center';
       ctx.fillText(`${peak.frequency.toFixed(1)}Hz`, x, y - 8);
     });
-  }, [fftResult, peaks, scaleMode, maxDisplayFreq]);
+  }, [fftResult, peaks, scaleMode, maxDisplayFreq, numBins, binResolution, magnitude]);
 
   // Handle Mouse Hover over peaks
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {

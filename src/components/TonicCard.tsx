@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { TonicEstimationResult } from '../dsp/types';
 import { CheckCircle2, AlertTriangle, HelpCircle, Activity, SlidersHorizontal } from 'lucide-react';
-import { frequencyToMusicalNote, NOTE_NAMES } from '../dsp/notes';
+import { frequencyToMusicalNote } from '../dsp/notes';
 
 // Common Indian Classical tonic base frequencies in standard Madhya Saptak (~Octave 3/4)
 // Standard Middle C is C4 = 261.63 Hz, C3 = 130.81 Hz
