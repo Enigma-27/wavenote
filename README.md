@@ -74,6 +74,10 @@
    - Chronological frame pitch trajectory timeline with fixed cell dimensions and whitespace handling.
    - Full RFC 4180 CSV export for lab reports.
 
+9. **Averaged Whole-Recording Spectrum & Harmonic-Aware Dominant Notes:**
+   - **Averaged whole-recording spectrum:** Computes the global magnitude spectrum by averaging the FFT magnitudes of all non-silent frames across the entire recording (falling back to the initial segment only when no non-silent frames exist), ensuring notes played later in long recordings are represented alongside earlier ones.
+   - **Harmonic-aware dominant notes:** Groups reliable voiced frames by nearest MIDI semitone (filtering out groups below 3% share) and ranks dominant notes by frame share, while annotating raw spectral peaks as fundamentals or integer harmonics ($k = 1\dots 8$) of the dominant notes so strong overtones do not masquerade as primary notes.
+
 ---
 
 ## 3. Technology Stack
