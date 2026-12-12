@@ -4,9 +4,14 @@ import { FFTResult, SpectralPeak } from '../dsp/types';
 interface SpectrumViewerProps {
   fftResult: FFTResult;
   peaks: SpectralPeak[];
+  spectrumFramesAveraged?: number;
 }
 
-export const SpectrumViewer: React.FC<SpectrumViewerProps> = ({ fftResult, peaks }) => {
+export const SpectrumViewer: React.FC<SpectrumViewerProps> = ({
+  fftResult,
+  peaks,
+  spectrumFramesAveraged,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [scaleMode, setScaleMode] = useState<'linear' | 'log'>('linear');
   const [maxDisplayFreq, setMaxDisplayFreq] = useState<number>(2500);
@@ -214,6 +219,9 @@ export const SpectrumViewer: React.FC<SpectrumViewerProps> = ({ fftResult, peaks
           <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#f3f4f6' }}>Frequency Spectrum (FFT)</h3>
           <p style={{ fontSize: '0.8rem', color: '#9ca3af' }}>
             N = {fftSize} • fs = {sampleRate} Hz • Resolution = {binResolution.toFixed(2)} Hz/bin
+            {spectrumFramesAveraged !== undefined && (
+              <> • Averaged over {spectrumFramesAveraged} voiced frames</>
+            )}
           </p>
         </div>
 

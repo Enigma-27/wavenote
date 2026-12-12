@@ -100,6 +100,10 @@ WaveNote solves this through a robust multi-stage DSP pipeline:
    - $\Delta c < -25\text{ cents}$: **Flat**
    - $\Delta c > +25\text{ cents}$: **Sharp**
 
+### 2.5 Averaged Whole-Recording Spectrum & Harmonic-Aware Dominant Notes
+- **Averaged whole-recording spectrum:** Rather than transforming only an initial slice of the signal, WaveNote accumulates the single-sided magnitude spectra of all non-silent frames across the entire recording, averages them bin-by-bin, and normalizes the logarithmic dB scale to the averaged peak with a $-100\text{ dB}$ floor.
+- **Harmonic-aware dominant notes:** Reliable voiced frames are grouped by nearest MIDI semitone (reporting median frequency, note name, swara when tonic is reliable, frame share, and duration, excluding groups under $3\%$ share) and sorted by share descending; raw spectral peaks from the averaged spectrum are then annotated against these dominant notes for integer harmonics $k \in \{1,\dots,8\}$ within a $2\%$ relative frequency tolerance.
+
 ---
 
 ## 3. Evidence-Based Multi-Factor Automatic Tonic ($S_a$) Estimation

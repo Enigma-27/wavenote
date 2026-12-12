@@ -17,6 +17,8 @@ import { findSpectralPeaks } from './peaks';
 import { estimateFundamentalFrequency } from './pitch';
 import { frequencyToMusicalNote, frequencyToSwara } from './notes';
 import { estimateAutomaticTonic } from './tonic';
+import { buildAveragedSpectrum } from './spectrum';
+import { summarizeDominantNotes, annotateHarmonics } from './harmonics';
 
 export interface AnalyzerOptions {
   frameSize?: number; // e.g. 2048 samples (~46 ms at 44.1kHz, 256ms at 4kHz)
@@ -78,24 +80,7 @@ export function analyzeAudioSignal(
   const hopSize = options.hopSize ?? defaultHopSize;
   const targetFftSize = options.fftSize ?? Math.max(frameSize, 4096);
 
-  // 1. Overall Global Spectrum
-  // For global spectrum, take a representative segment (up to 32768 samples)
-  const globalSampleCount = Math.min(preprocessed.samples.length, 32768);
-  const globalFftSize = nextPowerOfTwo(Math.max(globalSampleCount, 4096));
-  const globalSpectrum = computeFFT(
-    preprocessed.samples.subarray(0, globalSampleCount),
-    sampleRate,
-    globalFftSize
-  );
-
-  const topDominantPeaks = findSpectralPeaks(globalSpectrum, {
-    minFrequencyHz: 50,
-    maxFrequencyHz: 4000,
-    thresholdDb: -45,
-    maxPeaks: 12,
-  });
-
-  // 2. Frame-by-frame analysis
+  // 1. Frame-by-frame analysis (also accumulates non-silent frame spectra)
   const windowedFrames = sliceIntoFrames(
     preprocessed.samples,
     frameSize,
@@ -106,6 +91,7 @@ export function analyzeAudioSignal(
 
   const frameAnalyses: FrameAnalysis[] = [];
   const rawPitchTrack: (number | null)[] = [];
+  const nonSilentMagnitudes: Float32Array[] = [];
 
   for (let i = 0; i < windowedFrames.length; i++) {
     const frame = windowedFrames[i];
@@ -130,6 +116,7 @@ export function analyzeAudioSignal(
 
     // Compute frame FFT
     const frameFft = computeFFT(frame.samples, sampleRate, targetFftSize);
+    nonSilentMagnitudes.push(frameFft.magnitude);
     const framePeaks = findSpectralPeaks(frameFft, {
       minFrequencyHz: 65,
       maxFrequencyHz: 3000,
@@ -190,6 +177,40 @@ export function analyzeAudioSignal(
     }
   }
 
+  // 2. Global Spectrum (averaged over all non-silent frames, or fallback if silent/empty)
+  const spectrumFramesAveraged = nonSilentMagnitudes.length;
+  let globalSpectrum;
+  if (spectrumFramesAveraged > 0) {
+    globalSpectrum = buildAveragedSpectrum(nonSilentMagnitudes, targetFftSize, sampleRate);
+  } else {
+    const globalSampleCount = Math.min(preprocessed.samples.length, 32768);
+    const globalFftSize = nextPowerOfTwo(Math.max(globalSampleCount, 4096));
+    globalSpectrum = computeFFT(
+      preprocessed.samples.subarray(0, globalSampleCount),
+      sampleRate,
+      globalFftSize
+    );
+  }
+
+  const rawTopPeaks = findSpectralPeaks(globalSpectrum, {
+    minFrequencyHz: 50,
+    maxFrequencyHz: 4000,
+    thresholdDb: -45,
+    maxPeaks: 12,
+  });
+
+  // 3. Harmonic-aware dominant notes & spectral peak annotation (computed after tonic estimation)
+  const tonicSaFreq =
+    estimatedTonic.isReliable && estimatedTonic.estimatedSaFreq
+      ? estimatedTonic.estimatedSaFreq
+      : null;
+  const dominantNotes = summarizeDominantNotes(
+    frameAnalyses,
+    tonicSaFreq,
+    hopSize / sampleRate
+  );
+  const topDominantPeaks = annotateHarmonics(rawTopPeaks, dominantNotes);
+
   const dominantPeakOverall = topDominantPeaks.length > 0 ? topDominantPeaks[0] : null;
 
   return {
@@ -201,11 +222,13 @@ export function analyzeAudioSignal(
       hopSize,
       totalFrames: frameAnalyses.length,
       voicedFrames: reliablePitches.length,
+      spectrumFramesAveraged,
       dominantPeakOverall,
       estimatedTonic,
     },
     globalSpectrum,
     topDominantPeaks,
+    dominantNotes,
     frames: frameAnalyses,
   };
 }
