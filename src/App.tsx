@@ -347,6 +347,7 @@ export const App: React.FC = () => {
           <SpectrumViewer
             fftResult={analysisReport.globalSpectrum}
             peaks={analysisReport.topDominantPeaks}
+            spectrumFramesAveraged={analysisReport.summary.spectrumFramesAveraged}
           />
 
           {/* Continuous Pitch Contour Graph */}
@@ -359,6 +360,7 @@ export const App: React.FC = () => {
           <DominantPeaksTable
             peaks={analysisReport.topDominantPeaks}
             tonic={analysisReport.summary.estimatedTonic}
+            dominantNotes={analysisReport.dominantNotes}
           />
 
           {/* Chronological Pitch & Swara Trajectory Timeline Table */}

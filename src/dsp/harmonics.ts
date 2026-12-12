@@ -122,3 +122,15 @@ export function annotateHarmonics(
     return { ...peak };
   });
 }
+
+/**
+ * Formats a SpectralPeak's harmonic annotation for display and CSV export.
+ */
+export function formatHarmonicLabel(peak: SpectralPeak): string {
+  if (!peak.harmonicIndex) return '-';
+  if (peak.harmonicIndex === 1) return 'Fundamental';
+  const k = peak.harmonicIndex;
+  const suffix = k === 2 ? 'nd' : k === 3 ? 'rd' : 'th';
+  const f0 = peak.harmonicOf ? Math.round(peak.harmonicOf) : 0;
+  return `${k}${suffix} harmonic of ${f0} Hz`;
+}

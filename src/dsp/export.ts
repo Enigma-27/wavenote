@@ -6,6 +6,7 @@
  */
 
 import { CompleteAnalysisReport } from './types';
+import { formatHarmonicLabel } from './harmonics';
 
 export function generateAnalysisCsv(report: CompleteAnalysisReport): string {
   const lines: string[] = [];
@@ -27,14 +28,28 @@ export function generateAnalysisCsv(report: CompleteAnalysisReport): string {
   lines.push(`# Tonic Note Reason: ${report.summary.estimatedTonic.reason}`);
   lines.push('');
 
+  // Dominant Notes Section
+  lines.push('--- Dominant Notes ---');
+  lines.push('Note,Swara,Frequency (Hz),Share (%),Duration (s)');
+  report.dominantNotes.forEach((dn) => {
+    const swaraStr = dn.swara ? `${dn.swara.swara} (${dn.swara.shortCode})` : 'N/A';
+    lines.push(
+      `"${dn.noteName}","${swaraStr}",${dn.frequency.toFixed(2)},${dn.sharePercent.toFixed(
+        1
+      )},${dn.durationSeconds.toFixed(2)}`
+    );
+  });
+  lines.push('');
+
   // Top Dominant Spectral Peaks Section
   lines.push('--- Top Dominant Global Spectral Peaks ---');
-  lines.push('Rank,Bin Index,Frequency (Hz),Magnitude,Magnitude (dB)');
+  lines.push('Rank,Bin Index,Frequency (Hz),Magnitude,Magnitude (dB),Harmonic');
   report.topDominantPeaks.forEach((peak, index) => {
+    const harmonic = formatHarmonicLabel(peak);
     lines.push(
       `${index + 1},${peak.binIndex},${peak.frequency.toFixed(2)},${peak.magnitude.toFixed(
         5
-      )},${peak.magnitudeDb.toFixed(2)}`
+      )},${peak.magnitudeDb.toFixed(2)},"${harmonic}"`
     );
   });
   lines.push('');
