@@ -37,6 +37,17 @@ export interface SpectralPeak {
   frequency: number; // in Hz, refined with parabolic interpolation
   magnitude: number; // linear amplitude
   magnitudeDb: number; // dB normalized
+  harmonicOf?: number;
+  harmonicIndex?: number;
+}
+
+export interface DominantNote {
+  frequency: number;
+  noteName: string;
+  swara: SwaraMapping | null;
+  frameCount: number;
+  sharePercent: number;
+  durationSeconds: number;
 }
 
 export interface PitchEstimate {
@@ -134,10 +145,12 @@ export interface CompleteAnalysisReport {
     hopSize: number;
     totalFrames: number;
     voicedFrames: number;
+    spectrumFramesAveraged: number;
     dominantPeakOverall: SpectralPeak | null;
     estimatedTonic: TonicEstimationResult;
   };
   globalSpectrum: FFTResult;
   topDominantPeaks: SpectralPeak[];
+  dominantNotes: DominantNote[];
   frames: FrameAnalysis[];
 }
